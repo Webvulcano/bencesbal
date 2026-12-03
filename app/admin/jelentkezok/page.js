@@ -101,6 +101,9 @@ export default async function Jelentkezok({ searchParams }) {
                   )}
                 </p>
                 <p className="text-sm text-muted break-all">{[r.contact.email, r.contact.phone].filter(Boolean).join(" · ") || "nincs elérhetőség"}</p>
+                <p className="text-sm mt-1">
+                  <span className="text-gold font-bold">Kapcsolódás:</span> {r.relation || "—"}
+                </p>
                 {r.note && <p className="text-sm mt-1 italic text-navy-2">„{r.note}”</p>}
                 {r.linked.length > 0 && (
                   <p className="text-sm mt-1">
