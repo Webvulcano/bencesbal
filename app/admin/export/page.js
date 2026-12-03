@@ -4,8 +4,8 @@ import { loadAdminData } from "@/lib/admin-data";
 export const dynamic = "force-dynamic";
 
 const SHEETS = [
-  ["Résztvevők", "Soronként egy fő: ültetési csoport, jegyszám, név, terem, jegytípus, társaság, ültetési kérés. A társaság tagjai egymás alatt, a barátkóddal összekötött társaságok azonos csoportszámmal, egy színsávban."],
-  ["Társaságok", "Soronként egy jelentkezés: kapcsolattartó elérhetősége, tagok, terem, összeg, státusz, dátumok."],
+  ["Résztvevők", "Soronként egy fő: ültetési csoport, jegyszám, név, terem, jegytípus, társaság, ültetési kérés, bencés kapcsolódás, öregdiákoknál végzés helye és éve külön oszlopban. A társaság tagjai egymás alatt, a barátkóddal összekötött társaságok azonos csoportszámmal, egy színsávban."],
+  ["Társaságok", "Soronként egy jelentkezés: kapcsolattartó elérhetősége, bencés kapcsolódása (végzés helye, éve), tagok, terem, összeg, státusz, dátumok."],
   ["Postázás", "Fizetett jelentkezések címe — borítékos címnyomtatáshoz."],
 ];
 

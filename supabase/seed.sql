@@ -5,7 +5,7 @@ select public.create_registration('{
   "consent": true,
   "contact": {"name": "Teszt Anna", "email": "anna@example.com", "phone": "+36 30 111 1111"},
   "address": {"zip": "9021", "city": "Győr", "street": "Széchenyi tér", "no": "8"},
-  "relation": {"type": "oregdiak"},
+  "relation": {"type": "oregdiak", "school": "Győr", "year": "1998"},
   "qty": {"disz_arany": 2},
   "companions": [{"name": "Teszt Béla", "email": "bela@example.com"}],
   "seatingNote": "Kovácsékkal egy asztalhoz"
