@@ -87,3 +87,41 @@ export async function setCapacity(_prev, formData) {
   revalidatePath("/admin", "layout");
   return { ok: true };
 }
+
+// Participant name fixes (order, typos, accents). The registered name is kept in original_name on the
+// first edit so it can be restored. Already sent emails/tickets are not resent.
+const SAVE_ERROR = "Sajnos nem sikerült menteni. Kérjük, próbálja újra.";
+const cleanName = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+
+async function setMemberName(ref, seq, nextName) {
+  const db = getSupabaseAdmin();
+  const { data: r, error } = await db.from("registrations").select("id, tickets(id, seq, is_contact, holder_name, original_name)").eq("ref", ref).single();
+  const t = r?.tickets.find((x) => x.seq === Number(seq));
+  if (error || !t) return { error: SAVE_ERROR };
+
+  const name = nextName(t);
+  if (name === null) return { ok: true };
+  const original = t.original_name ?? t.holder_name;
+  const patch = { holder_name: name, original_name: name === original ? null : original };
+  const { error: tErr } = await db.from("tickets").update(patch).eq("id", t.id);
+  if (tErr) return { error: SAVE_ERROR };
+  if (t.is_contact) {
+    const { error: rErr } = await db.from("registrations").update({ contact_name: name }).eq("ref", ref);
+    if (rErr) return { error: SAVE_ERROR };
+  }
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}
+
+export async function renameMember(ref, seq, rawName) {
+  await requireAdmin();
+  const name = cleanName(rawName);
+  if (!name) return { error: "Kérjük, adja meg a nevet." };
+  if (name.length > 100) return { error: "A név legfeljebb 100 karakter lehet." };
+  return setMemberName(ref, seq, (t) => (name === t.holder_name ? null : name));
+}
+
+export async function restoreMemberName(ref, seq) {
+  await requireAdmin();
+  return setMemberName(ref, seq, (t) => t.original_name ?? null);
+}

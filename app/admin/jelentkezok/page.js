@@ -1,6 +1,7 @@
 import { requireAdmin } from "@/lib/admin-auth";
 import Link from "next/link";
 import ActionButton from "@/components/admin/ActionButton";
+import MemberRow from "@/components/admin/MemberRow";
 import { loadAdminData, STATUS } from "@/lib/admin-data";
 import { cancelRegistration, markPaid } from "../actions";
 
@@ -31,7 +32,7 @@ export default async function Jelentkezok({ searchParams }) {
         r.ref.toLowerCase().includes(needle) ||
         (r.note ?? "").toLowerCase().includes(needle) ||
         r.contact.phone.toLowerCase().includes(needle) ||
-        r.members.some((m) => m.name.toLowerCase().includes(needle) || m.email.toLowerCase().includes(needle))),
+        r.members.some((m) => m.name.toLowerCase().includes(needle) || (m.originalName ?? "").toLowerCase().includes(needle) || m.email.toLowerCase().includes(needle))),
   );
 
   return (
@@ -152,9 +153,16 @@ export default async function Jelentkezok({ searchParams }) {
                 </thead>
                 <tbody>
                   {r.members.map((m) => (
-                    <tr key={m.seq} className="border-t border-line/40">
+                    <MemberRow key={m.seq} ref_={r.ref} member={m}>
                       <td className="px-4 py-2 font-mono font-bold tabular-nums">{m.ticketNo ?? <span className="text-muted font-normal">—</span>}</td>
-                      <td className={`px-4 py-2 ${m.isContact ? "font-bold" : ""}`}>{m.name}</td>
+                      <td className="px-4 py-2">
+                        <span className={m.isContact ? "font-bold" : ""}>{m.name}</span>
+                        {m.originalName && (
+                          <span className="ml-1.5 text-[11px] font-bold text-gold border border-gold/60 rounded-full px-2 py-0.5" title={`Regisztrációkor: ${m.originalName}`}>
+                            módosítva
+                          </span>
+                        )}
+                      </td>
                       <td className="px-4 py-2 text-muted break-all">
                         {m.email || "—"}
                         {m.ticketEmailSentAt && <span className="ml-1.5 text-[11px] text-free" title={`E-jegy elküldve: ${dt(m.ticketEmailSentAt)}`}>✉ jegy</span>}
@@ -165,7 +173,7 @@ export default async function Jelentkezok({ searchParams }) {
                         {m.discountPct && <span className="ml-1.5 text-[11px] font-bold text-free">−{m.discountPct}%</span>}
                       </td>
                       <td className="px-4 py-2 whitespace-nowrap">{m.hallLabel}</td>
-                    </tr>
+                    </MemberRow>
                   ))}
                 </tbody>
               </table>
