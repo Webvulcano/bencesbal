@@ -20,7 +20,7 @@ vi.mock("@/lib/mailer", () => ({
 }));
 vi.mock("@/lib/pdf/ticket", () => ({ buildTicketsPdf: (r) => `PDF:${r.tickets.map((t) => t.holder_name).join(",")}` }));
 
-const { markPaid, cancelRegistration, createGuest, setPrinted, setCapacity } = await import("@/app/admin/actions");
+const { markPaid, cancelRegistration, createGuest, setPrinted, setCapacity, renameMember, restoreMemberName } = await import("@/app/admin/actions");
 const { submitRegistration } = await import("@/app/(jelentkezes)/actions");
 
 const form = (ref) => {
@@ -184,6 +184,63 @@ describe("Kézi vendég felvétele", () => {
   });
 });
 
+describe("Név javítása", () => {
+  const two = () => reg([ticket(1, "Anna Kovács", "anna@example.com", { is_contact: true }), ticket(2, "józsef kiss", null, { is_contact: false })], { contact_name: "Anna Kovács" });
+  const t = (seq) => state.db.byRef.get("GYBB-0042").tickets.find((x) => x.seq === seq);
+
+  it("résztvevő: név átírva, eredeti megőrizve, kapcsolattartó érintetlen, email nem megy", async () => {
+    state.db = fakeDb([two()]);
+    expect(await renameMember("GYBB-0042", 2, "  Kiss   József ")).toEqual({ ok: true });
+    await flush();
+    expect(t(2)).toMatchObject({ holder_name: "Kiss József", original_name: "józsef kiss" });
+    expect(state.db.byRef.get("GYBB-0042").contact_name).toBe("Anna Kovács");
+    expect(state.sent).toEqual([]);
+  });
+
+  it("kapcsolattartó: a jelentkezés kapcsolattartó-neve is változik", async () => {
+    state.db = fakeDb([two()]);
+    await renameMember("GYBB-0042", 1, "Kovács Anna");
+    expect(state.db.byRef.get("GYBB-0042").contact_name).toBe("Kovács Anna");
+    expect(t(1).original_name).toBe("Anna Kovács");
+  });
+
+  it("többszöri javítás után is a regisztrációkori név marad az eredeti", async () => {
+    state.db = fakeDb([two()]);
+    await renameMember("GYBB-0042", 2, "Kis József");
+    await renameMember("GYBB-0042", 2, "Kiss József");
+    expect(t(2)).toMatchObject({ holder_name: "Kiss József", original_name: "józsef kiss" });
+  });
+
+  it("visszaállítás: eredeti név vissza, jelzés törölve, kapcsolattartó-név is", async () => {
+    state.db = fakeDb([two()]);
+    await renameMember("GYBB-0042", 1, "Kovács Anna");
+    expect(await restoreMemberName("GYBB-0042", 1)).toEqual({ ok: true });
+    expect(t(1)).toMatchObject({ holder_name: "Anna Kovács", original_name: null });
+    expect(state.db.byRef.get("GYBB-0042").contact_name).toBe("Anna Kovács");
+  });
+
+  it("visszaírás kézzel az eredetire → nem marad 'módosítva' jelzés", async () => {
+    state.db = fakeDb([two()]);
+    await renameMember("GYBB-0042", 2, "Kiss József");
+    await renameMember("GYBB-0042", 2, "józsef kiss");
+    expect(t(2).original_name).toBeNull();
+  });
+
+  it("üres vagy túl hosszú név → hiba, nincs mentés", async () => {
+    state.db = fakeDb([two()]);
+    expect(await renameMember("GYBB-0042", 2, "   ")).toEqual({ error: "Kérjük, adja meg a nevet." });
+    expect((await renameMember("GYBB-0042", 2, "x".repeat(101))).error).toBeTruthy();
+    expect(state.db.calls.updates).toEqual([]);
+  });
+
+  it("változatlan név vagy nem módosított név visszaállítása → nincs írás", async () => {
+    state.db = fakeDb([two()]);
+    expect(await renameMember("GYBB-0042", 2, "józsef kiss")).toEqual({ ok: true });
+    expect(await restoreMemberName("GYBB-0042", 2)).toEqual({ ok: true });
+    expect(state.db.calls.updates).toEqual([]);
+  });
+});
+
 describe("Belépés nélkül", () => {
   it("egyik admin művelet sem fut le, adatbázis és email érintetlen", async () => {
     state.admin = false;
@@ -194,6 +251,8 @@ describe("Belépés nélkül", () => {
       createGuest({ markPaid: true }),
       setPrinted(["GYBB-0001"], true),
       setCapacity(null, new FormData()),
+      renameMember("GYBB-0001", 1, "Kiss József"),
+      restoreMemberName("GYBB-0001", 1),
     ];
     for (const c of calls) await expect(c).rejects.toThrow("NEXT_REDIRECT");
     await flush();
